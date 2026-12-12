@@ -17,7 +17,11 @@ Library author: Joseph Baking (jpbaking). No external contributors at time of in
 
 ## Work Guidance
 
-- `extendError(name, options)` wires the prototype chain without calling the parent constructor — preserve this invariant
+- `extendError(name, options)` returns a real `class ... extends Parent`, so instances are native errors (`util.types.isNativeError`, `Error.isError`, `structuredClone`) — preserve this invariant
+- Parent constructors run: a non-`extendError` parent is called as `super(message, { cause })`; an `extendError` parent (tracked in the `extendedClasses` WeakSet) receives the options object unchanged
+- Only the root `extendError` class in a chain resolves options, reading defaults from `new.target` so the most-derived class's defaults win
+- `message`, `data`, `cause`, and the `Caused by:`-extended `stack` are redefined read-only after `super`
+- Do not call `Error.captureStackTrace`; native subclassing already starts the stack at the caller
 - `defaultMessage` inherits from parent if the child does not set one
 - `defaultData` deep-merges with parent's `defaultData` when both are plain objects; otherwise child replaces parent
 - Constructor aliases (`m`, `d`, `c`) must stay in sync with their long forms (`message`, `data`, `cause`)

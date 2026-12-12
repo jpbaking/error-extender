@@ -34,6 +34,50 @@ export interface ExtendedErrorConstructor<TData = unknown> {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyErrorConstructor = new (...args: any[]) => Error;
 
+interface ErrorDefaults {
+  defaultMessage?: string;
+  defaultData?: unknown;
+}
+
+// Classes made by extendError take an options object, not (message, options),
+// so a child of one must forward its arguments unchanged.
+const extendedClasses = new WeakSet<AnyErrorConstructor>();
+
+function createRootClass(Parent: AnyErrorConstructor): AnyErrorConstructor {
+  return class extends Parent {
+    constructor(opts: ErrorConstructorOptions = {}) {
+      // new.target is the most-derived class, so its defaults win.
+      const { defaultMessage, defaultData } = new.target as ErrorDefaults;
+
+      const cause = opts.c ?? opts.cause;
+      if (cause !== undefined && !(cause instanceof Error)) {
+        throw new TypeError('`cause` must be a valid Error instance');
+      }
+
+      const message = opts.m || opts.message || defaultMessage || '';
+      super(message, cause === undefined ? undefined : { cause });
+      hiddenReadOnly(this, 'message', message);
+
+      const rawData = opts.d ?? opts.data;
+      let data: unknown;
+      if (isPlainObject(rawData) && isPlainObject(defaultData)) {
+        data = merge(defaultData, rawData);
+      } else if (rawData !== undefined) {
+        data = rawData;
+      } else {
+        data = defaultData;
+      }
+      hiddenReadOnly(this, 'data', data);
+
+      if (cause !== undefined) {
+        hiddenReadOnly(this, 'cause', cause);
+        const causedBy = cause.stack ?? cause.toString();
+        hiddenReadOnly(this, 'stack', `${this.stack}\nCaused by: ${causedBy}`);
+      }
+    }
+  };
+}
+
 export function extendError<TData = unknown>(
   name: string,
   options: ExtendOptions<TData> = {}
@@ -64,45 +108,10 @@ export function extendError<TData = unknown>(
         ) as TData)
       : options.defaultData;
 
-  function ExtendedErrorImpl(
-    this: ExtendedError<TData>,
-    opts: ErrorConstructorOptions<TData> = {}
-  ): void {
-    Error.captureStackTrace(this, ExtendedErrorImpl);
-
-    const msg = opts.m || opts.message || defaultMessage;
-    hiddenReadOnly(this, 'message', msg ?? '');
-
-    const rawData = opts.d ?? opts.data;
-    let resolvedData: TData | undefined;
-    if (isPlainObject(rawData) && isPlainObject(defaultData)) {
-      resolvedData = merge(
-        defaultData as Record<string, unknown>,
-        rawData as Record<string, unknown>
-      ) as TData;
-    } else if (rawData !== undefined) {
-      resolvedData = rawData as TData;
-    } else {
-      resolvedData = defaultData;
-    }
-    hiddenReadOnly(this, 'data', resolvedData);
-
-    const cause = opts.c ?? opts.cause;
-    if (cause !== undefined) {
-      if (!(cause instanceof Error)) {
-        throw new TypeError('`cause` must be a valid Error instance');
-      }
-      hiddenReadOnly(this, 'cause', cause);
-      const causedBy = cause.stack ?? cause.toString();
-      hiddenReadOnly(this, 'stack', `${this.stack}\nCaused by: ${causedBy}`);
-    }
-  }
-
-  // Wire up prototype chain without calling the parent constructor
-  ExtendedErrorImpl.prototype = Object.create(
-    (Parent as { prototype: Error }).prototype
-  );
-  ExtendedErrorImpl.prototype.constructor = ExtendedErrorImpl;
+  const ExtendedErrorImpl = extendedClasses.has(Parent)
+    ? class extends Parent {}
+    : createRootClass(Parent);
+  extendedClasses.add(ExtendedErrorImpl);
 
   Object.defineProperty(ExtendedErrorImpl, 'name', { value: name, configurable: true });
   Object.defineProperty(ExtendedErrorImpl.prototype, 'name', {

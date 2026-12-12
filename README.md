@@ -92,7 +92,7 @@ console.log(err.data);    // { status: 500, message: 'A database error has occur
 
 ### Stack traces point at your code, not library internals
 
-`error-extender` uses `Error.captureStackTrace` to remove its own frames from the stack, so every trace starts at the call site in your application.
+Errors are built as real subclasses of their parent, so the engine drops library frames for you and every trace starts at the call site in your application.
 
 ```
 // Without captureStackTrace — library internals pollute the top of the stack
@@ -106,6 +106,10 @@ ServiceError: something went wrong
     at Object.<anonymous> (/app/service.js:12:9)   <-- your code, first
     ...
 ```
+
+### Real native errors
+
+Instances are genuine `Error` objects, not look-alikes. `Error.isError(err)`, `util.types.isNativeError(err)`, and `Object.prototype.toString` all recognize them, and `structuredClone` (used when posting to worker threads) keeps the message, `cause`, and the `Caused by:` stack.
 
 ## Install
 
@@ -172,7 +176,7 @@ The second argument accepts options:
 
 | key              | type                                     | description                              |
 | ---------------- | ---------------------------------------- | ---------------------------------------- |
-| `parent`         | `Error` constructor _(or subclass of it)_ | Parent error class to extend (default: `Error`) |
+| `parent`         | `Error` constructor _(or subclass of it)_ | Parent error class to extend (default: `Error`). Its constructor is called as `super(message, { cause })` unless it was made by `extendError` |
 | `defaultMessage` | `string`                                 | Fallback message when none is provided   |
 | `defaultData`    | `any`                                    | Fallback data (deep-merged with instance `data` if both are plain objects) |
 
@@ -426,6 +430,34 @@ const err = new HttpError({ data: { status: 404, body: 'Not Found' } });
 
 console.log(err.data?.status); // 404  (typed as HttpErrorData)
 ```
+
+### Extending with Class Syntax
+
+Generated classes are real classes, so you can extend them to add fields or methods. Constructors still take the options object.
+
+```typescript
+import { extendError } from 'error-extender';
+
+const ServiceError = extendError('ServiceError', { defaultMessage: 'A service error has occurred.' });
+
+class RetryableError extends ServiceError {
+  readonly retryable = true;
+}
+
+const err = new RetryableError({ cause: new Error('timeout') });
+err.retryable; // true
+err.message;   // 'A service error has occurred.'
+```
+
+To change `name`, `defaultMessage`, or `defaultData`, use `extendError(name, { parent })` instead; those properties are read-only.
+
+## Upgrading from 2.x
+
+The API is unchanged. Under the hood, 3.x builds a real `class ... extends Parent` instead of linking prototypes, so:
+
+- **Parent constructors now run.** A custom `parent` that was not made by `extendError` is called as `super(message, { cause })`. If its constructor expects other arguments, wrap it or adapt its signature.
+- **Instances are native errors.** `Error.isError`, `util.types.isNativeError`, `Object.prototype.toString` (`[object Error]`), and `structuredClone` now treat them as errors. Code that relied on the old results will see different values.
+- **Mixing with 2.x classes is not supported.** Do not pass a class made by error-extender 2.x as `parent`.
 
 ## 100% Code Coverage
 
