@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>try{var t=localStorage.getItem("ee-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+  <title>error-extender · Custom Error classes with Java-style cause chains for Node.js</title>
+  <meta name="description" content="Simplifies creation of custom Error classes for Node.js and TypeScript, with Java-style Caused by: stack trace chains, typed structured context, and deep-merging defaults. Zero dependencies, 0BSD.">
+  <meta name="theme-color" content="#0f0a0e">
+  <link rel="canonical" href="https://error-extender.lazyway.io/">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="error-extender">
+  <meta property="og:title" content="error-extender · Custom Error classes for Node.js">
+  <meta property="og:description" content="Java-style Caused by: stack chains baked into error.stack, typed data payloads, and deep-merging hierarchy defaults.">
+  <meta property="og:url" content="https://error-extender.lazyway.io/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#top">Skip to content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#top">
+        <img src="logo.svg" alt="" width="32" height="32">
+        <span>error-extender</span>
+      </a>
+      <nav class="header-nav" aria-label="Sections">
+        <a href="#compare">Why</a>
+        <a href="#examples">Examples</a>
+        <a href="#features">Features</a>
+        <a href="#api">API</a>
+        <a class="header-github" href="https://github.com/jpbaking/error-extender" aria-label="GitHub repository">
+          <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </nav>
+      <div class="header-actions">
+        <button class="theme-btn" id="theme-toggle" type="button" aria-label="Toggle light or dark theme" title="Toggle theme">◐</button>
+        <a class="btn btn-small btn-primary header-npm" href="https://www.npmjs.com/package/error-extender">npm</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <p class="eyebrow">Node.js · TypeScript · Zero dependencies</p>
+            <h1>Custom errors with <span class="crimson-glow">real cause chains</span>.</h1>
+            <p class="lede">Build typed Node.js <code>Error</code> hierarchies in one call — with Java-style <code>Caused by:</code> stack traces baked directly into <code>error.stack</code> and deep-merging defaults that cascade cleanly down the tree.</p>
+            <div class="hero-actions">
+              <div class="install-pill">
+                <span>npm i error-extender</span>
+                <button class="copy-inline" type="button" data-copy="npm install error-extender">Copy</button>
+              </div>
+              <a class="btn" href="#examples">See examples</a>
+            </div>
+            <ul class="hero-facts">
+              <li>0BSD license (public domain equivalent)</li>
+              <li>Genuine native Error subclasses</li>
+              <li>100% typed in TypeScript</li>
+            </ul>
+          </div>
+
+          <aside class="stack-card" aria-label="error-extender at a glance">
+            <div class="stack-card-head">
+              <img src="logo.svg" alt="" width="46" height="46">
+              <div>
+                <div class="stack-card-title">error-extender v3</div>
+                <div class="stack-card-sub">extendError(name, options?)</div>
+              </div>
+            </div>
+            <dl class="spec-grid">
+              <div class="spec-item">
+                <dt>Dependencies</dt>
+                <dd>0 runtime deps</dd>
+              </div>
+              <div class="spec-item">
+                <dt>License</dt>
+                <dd>0BSD</dd>
+              </div>
+              <div class="spec-item">
+                <dt>Native check</dt>
+                <dd>Error.isError ✓</dd>
+              </div>
+              <div class="spec-item">
+                <dt>Worker safe</dt>
+                <dd>structuredClone ✓</dd>
+              </div>
+            </dl>
+            <div class="spec-pills">
+              <span class="spec-pill">Caused by:</span>
+              <span class="spec-pill">typed data</span>
+              <span class="spec-pill">deep-merge</span>
+              <span class="spec-pill">clean stack</span>
+            </div>
+          </aside>
+        </div>
+
+        <div class="terminal" role="figure" aria-label="Java-style Caused by stack trace output from error-extender">
+          <div class="terminal-bar"><span></span><span></span><span></span><p>console.error(err.stack)</p></div>
+          <pre><code><span class="t-err">DatabaseError</span>: query failed
+<span class="t-dim">    at loadUser (/app/src/users.ts:24:11)
+    at handleRequest (/app/src/server.ts:48:20)</span>
+<span class="t-cause">Caused by: ConnectionError</span>: connection refused
+<span class="t-dim">    at connectPool (/app/src/db.ts:14:9)</span>
+<span class="t-cause">Caused by: Error</span>: ECONNREFUSED 127.0.0.1:5432
+<span class="t-dim">    at TCPConnectWrap.afterConnect (node:net:1611:16)</span></code></pre>
+          <ol class="chain-track" aria-label="Error cause chain">
+            <li class="c-top">DatabaseError</li>
+            <li class="chain-arrow" aria-hidden="true">↳</li>
+            <li>ConnectionError</li>
+            <li class="chain-arrow" aria-hidden="true">↳</li>
+            <li class="c-root">ECONNREFUSED</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section id="compare" class="section band">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">The gap in native JS</p>
+          <h2>Cause chains appear in logs with zero custom serializers.</h2>
+          <p>Most loggers (Winston, Pino, log aggregators) serialize only <code>error.stack</code>. Native <code>Error.cause</code> stays invisible until you write custom formatters everywhere. <code>error-extender</code> bakes each <code>Caused by:</code> frame straight into the stack string.</p>
+        </div>
+        <div class="compare">
+          <div class="compare-card">
+            <div class="compare-head">
+              <h3>Native Error.cause</h3>
+              <span class="pill">Cause hidden in stack</span>
+            </div>
+            <pre><code>const root = new Error('connection refused');
+const err = new Error('query failed', { cause: root });
+
+console.error(err.stack);
+<span class="t-dim">// Error: query failed
+//     at Object.&lt;anonymous&gt; (/app/index.js:2:13)
+// (root cause never appears — most loggers stop here)</span></code></pre>
+          </div>
+          <div class="compare-card after">
+            <div class="compare-head">
+              <h3>error-extender</h3>
+              <span class="pill pill-good">Full chain in error.stack</span>
+            </div>
+            <pre><code>const DatabaseError = extendError('DatabaseError');
+const root = new Error('connection refused');
+const err = new DatabaseError({ message: 'query failed', cause: root });
+
+console.error(err.stack);
+<span class="t-err">// DatabaseError: query failed</span>
+<span class="t-dim">//     at Object.&lt;anonymous&gt; (/app/index.js:3:13)</span>
+<span class="t-cause">// Caused by: Error: connection refused</span>
+<span class="t-dim">//     at Object.&lt;anonymous&gt; (/app/index.js:2:14)</span></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="examples" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">In practice</p>
+          <h2>One factory, zero boilerplate.</h2>
+          <p>Switch tabs to see typed payloads, cascading hierarchies, and deep-merging defaults.</p>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Code examples">
+          <button type="button" role="tab" id="tab-typed" aria-controls="panel-typed" aria-selected="true">Typed data</button>
+          <button type="button" role="tab" id="tab-hierarchy" aria-controls="panel-hierarchy" aria-selected="false">Hierarchies</button>
+          <button type="button" role="tab" id="tab-defaults" aria-controls="panel-defaults" aria-selected="false">Deep-merging defaults</button>
+        </div>
+
+        <div class="code-panel" role="tabpanel" id="panel-typed" aria-labelledby="tab-typed">
+          <button class="copy" type="button">Copy</button>
+          <pre><code>import { extendError } from 'error-extender';
+
+interface HttpErrorData {
+  status: number;
+  body?: string;
+}
+
+const HttpError = extendError&lt;HttpErrorData&gt;('HttpError');
+
+const err = new HttpError({
+  message: 'Resource not found',
+  data: { status: 404, body: 'Not Found' },
+});
+
+err.data?.status; // number — fully typed</code></pre>
+        </div>
+
+        <div class="code-panel" role="tabpanel" id="panel-hierarchy" aria-labelledby="tab-hierarchy" hidden>
+          <button class="copy" type="button">Copy</button>
+          <pre><code>import { extendError } from 'error-extender';
+
+const AppError      = extendError('AppError');
+const ServiceError  = extendError('ServiceError',  { parent: AppError });
+const DatabaseError = extendError('DatabaseError', { parent: ServiceError });
+
+const err = new DatabaseError({ message: 'deadlock detected' });
+
+err instanceof DatabaseError; // true
+err instanceof ServiceError;  // true
+err instanceof AppError;      // true
+err instanceof Error;         // true</code></pre>
+        </div>
+
+        <div class="code-panel" role="tabpanel" id="panel-defaults" aria-labelledby="tab-defaults" hidden>
+          <button class="copy" type="button">Copy</button>
+          <pre><code>import { extendError } from 'error-extender';
+
+const ServiceError = extendError('ServiceError', {
+  defaultMessage: 'A service error has occurred.',
+  defaultData: { status: 500, retryable: false },
+});
+
+const DatabaseError = extendError('DatabaseError', {
+  parent: ServiceError,
+  defaultData: { retryable: true, source: 'postgres' },
+});
+
+const err = new DatabaseError(); // no args needed
+err.message; // 'A service error has occurred.'  (inherited)
+err.data;    // { status: 500, retryable: true, source: 'postgres' }</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section band">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Capabilities</p>
+          <h2>Built for real production logs.</h2>
+          <p>Every detail you'd otherwise re-implement by hand across every Node.js service.</p>
+        </div>
+        <ul class="features">
+          <li class="feature">
+            <span class="tile tile-amber">CAUSE</span>
+            <h3>Java-style cause chains</h3>
+            <p>Each <code>cause</code> appends a <code>Caused by:</code> frame directly into <code>error.stack</code>, while preserving the standard <code>err.cause</code> property.</p>
+          </li>
+          <li class="feature">
+            <span class="tile">TYPES</span>
+            <h3>Typed structured context</h3>
+            <p>Pass a generic type to <code>extendError&lt;MyData&gt;('MyError')</code> and attach structured fields (HTTP status, request ID, resource) with full inference.</p>
+          </li>
+          <li class="feature">
+            <span class="tile">MERGE</span>
+            <h3>Cascading deep-merge defaults</h3>
+            <p>Define <code>defaultMessage</code> and <code>defaultData</code> once on a parent class; plain-object defaults deep-merge cleanly down the hierarchy and into instances.</p>
+          </li>
+          <li class="feature">
+            <span class="tile">STACK</span>
+            <h3>Clean call-site stack traces</h3>
+            <p>Real ES subclassing drops library internals automatically so every stack trace starts at your application code, not inside <code>node_modules</code>.</p>
+          </li>
+          <li class="feature">
+            <span class="tile">NATIVE</span>
+            <h3>Genuine native Errors</h3>
+            <p>Passes <code>Error.isError(err)</code>, <code>util.types.isNativeError(err)</code>, and survives <code>structuredClone</code> across worker threads with message, cause, and stack intact.</p>
+          </li>
+          <li class="feature">
+            <span class="tile">0 DEPS</span>
+            <h3>Tiny, zero dependencies, 0BSD</h3>
+            <p>No runtime dependencies, ships with TypeScript declarations out of the box, and licensed under 0BSD for friction-free adoption anywhere.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="api" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Reference</p>
+          <h2>API at a glance</h2>
+          <p><code>extendError&lt;TData&gt;(name, options?)</code> returns a real subclass constructor ready for <code>new</code> and <code>instanceof</code>.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Option</th>
+                <th>Type</th>
+                <th>Behaviour</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>parent</code></td>
+                <td><code>ErrorConstructor</code></td>
+                <td>Parent error class to extend (default: <code>Error</code>). Works with native errors and other <code>extendError</code> classes.</td>
+              </tr>
+              <tr>
+                <td><code>defaultMessage</code></td>
+                <td><code>string</code></td>
+                <td>Fallback message when an instance is constructed without one. Inherited automatically by child classes.</td>
+              </tr>
+              <tr>
+                <td><code>defaultData</code></td>
+                <td><code>TData</code></td>
+                <td>Fallback structured payload. Deep-merged across parent → child → instance when values are plain objects.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="logo.svg" alt="" width="36" height="36">
+        <div>
+          <p class="footer-name">error-extender</p>
+          <p class="footer-note">Open source under the 0BSD license. Built by Joseph Baking.</p>
+        </div>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="https://www.npmjs.com/package/error-extender">npm</a>
+        <a href="https://github.com/jpbaking/error-extender">GitHub</a>
+        <a href="https://github.com/jpbaking/error-extender/issues">Issues</a>
+        <a href="https://lazyway.io/blog/reviving-error-extender/">Backstory</a>
+        <a href="https://lazyway.io/">lazyway.io</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('[role="tablist"]').forEach(function (list) {
+      var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+      function select(tab) {
+        tabs.forEach(function (t) {
+          var on = t === tab;
+          t.setAttribute('aria-selected', on);
+          t.tabIndex = on ? 0 : -1;
+          document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+        });
+      }
+      tabs.forEach(function (t, i) {
+        t.addEventListener('click', function () { select(t); });
+        t.addEventListener('keydown', function (e) {
+          var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+          if (d) { var n = tabs[(i + d + tabs.length) % tabs.length]; select(n); n.focus(); }
+        });
+      });
+      if (tabs.length) select(tabs[0]);
+    });
+    document.querySelectorAll('.copy').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var text = btn.parentElement.querySelector('code').innerText;
+        navigator.clipboard.writeText(text).then(function () {
+          btn.textContent = 'Copied';
+          setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+        });
+      });
+    });
+    document.querySelectorAll('[data-copy]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        navigator.clipboard.writeText(btn.getAttribute('data-copy')).then(function () {
+          btn.textContent = 'Copied';
+          setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+        });
+      });
+    });
+    var themeBtn = document.getElementById('theme-toggle');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', function () {
+        var root = document.documentElement;
+        var cur = root.getAttribute('data-theme');
+        var sysLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+        var next = (cur ? cur === 'light' : sysLight) ? 'dark' : 'light';
+        root.setAttribute('data-theme', next);
+        try { localStorage.setItem('ee-theme', next); } catch (e) {}
+      });
+    }
+  </script>
+</body>
+</html>
