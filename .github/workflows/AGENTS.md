@@ -8,8 +8,8 @@ Library author: Joseph Baking (jpbaking).
 
 ## Local Contracts
 
-- `ci.yml` — triggers on push to main; runs lint → test → build. No publish step.
-- Node version pinned to 22 (must match the project's target runtime)
+- `ci.yml` — triggers on push to main and on pull requests to main; runs lint → test → build. No publish step.
+- Node version pinned to 26, the active LTS (the library itself targets ES2020)
 - Publishing to npm is manual: `npm publish` from the repo root (requires npm 2FA OTP). Creating a GitHub release does NOT publish.
 
 ## Work Guidance
