@@ -182,7 +182,7 @@ The second argument accepts options:
 
 | key              | type                                     | description                              |
 | ---------------- | ---------------------------------------- | ---------------------------------------- |
-| `parent`         | `Error` constructor _(or subclass of it)_ | Parent error class to extend (default: `Error`). Its constructor is called as `super(message, { cause })` unless it was made by `extendError` |
+| `parent`         | `Error` constructor _(or subclass of it)_ | Parent error class to extend (default: `Error`). Its constructor is called as `super(message, { cause })` unless it was made by `extendError` or is [`AggregateError`](#grouping-several-errors) |
 | `defaultMessage` | `string`                                 | Fallback message when none is provided   |
 | `defaultData`    | `any`                                    | Fallback data (deep-merged with instance `data` if both are plain objects). Each instance gets its own copy of the plain objects and arrays in it |
 | `exposeData`     | `boolean`                                | Include `data` in logs and JSON (default: `false`, or the parent's setting). See [Logging `data`](#logging-data) |
@@ -285,6 +285,8 @@ Custom errors accept a single options object:
 | `data`    | `d`   | `any`               | Arbitrary attached data          |
 | `cause`   | `c`   | `any`               | The underlying cause: usually an `Error`, but any thrown value works |
 
+Classes that descend from `AggregateError` also accept [`errors`](#grouping-several-errors).
+
 Aliases (`m`, `d`, `c`) are evaluated first; if `m` is truthy it takes precedence over `message`.
 
 ```typescript
@@ -365,7 +367,7 @@ console.log(err.data);
 
 ### Cause Chain in Stack Traces
 
-Each `Caused by:` section appends the full stack of the causing error, arbitrarily deep. A cause without a stack, such as a thrown string, is converted with `String(cause)`; a `null` cause adds no section.
+Each `Caused by:` section appends the full stack of the causing error, arbitrarily deep. A cause without a stack, such as a thrown string, is converted with `String(cause)`; a `null` cause adds no section. If the cause is an `AggregateError`, such as one from `Promise.any()`, its individual errors are printed too, although its own stack leaves them out.
 
 ```typescript
 // TypeScript
@@ -416,6 +418,36 @@ Caused by: Error: connection refused
     at Object.<anonymous> (/opt/app/index.js:7:11)
     ...
 ```
+
+### Grouping Several Errors
+
+With `AggregateError` as the `parent`, a class also accepts `errors`: any iterable of the individual failures. Each one is printed in the stack trace, before the cause.
+
+```typescript
+import { extendError } from 'error-extender';
+
+const BatchError = extendError('BatchError', { parent: AggregateError });
+
+async function importAll(jobs: Promise<void>[]) {
+  const results = await Promise.allSettled(jobs);
+  const errors = results.flatMap((r) => (r.status === 'rejected' ? [r.reason] : []));
+
+  if (errors.length > 0) {
+    throw new BatchError({ message: 'Import failed.', errors });
+  }
+}
+```
+
+```
+BatchError: Import failed.
+    at ...
+  Error 1 of 2: Error: disk full
+      at ...
+  Error 2 of 2: Error: timed out
+      at ...
+```
+
+`err.errors` always holds the full list, but the stack shows only the first 10. Child classes accept `errors` too. A `class` of your own that extends `AggregateError` is still called as `super(message, { cause })` when used as a `parent`, so give it a constructor that accepts that.
 
 ### Logging `data`
 

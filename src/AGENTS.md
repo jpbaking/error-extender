@@ -10,7 +10,7 @@ Library author: Joseph Baking (jpbaking). No external contributors at time of in
 
 - `index.ts` holds the whole public API; all exported types and the `extendError` function live here
 - `index.mts` is the ESM entry. It only re-exports `index.ts`, so `import` and `require` share one copy; put no logic in it
-- Exported surface: `extendError` (default + named), `ExtendOptions`, `ErrorConstructorOptions`, `ExtendedError`, `ExtendedErrorConstructor`, and the type helpers `DataOf`, `DataInputOf`, `DeepPartial`, `MergeData`
+- Exported surface: `extendError` (default + named), `ExtendOptions`, `ErrorConstructorOptions`, `ExtendedError`, `ExtendedErrorConstructor`, `AggregateErrorConstructorOptions`, `ExtendedAggregateError`, `ExtendedAggregateErrorConstructor`, and the type helpers `ConstructorFor`, `DataOf`, `DataInputOf`, `DeepPartial`, `MergeData`
 - Tests are co-located with source as `.test.ts` files; excluded from the TypeScript build (`tsconfig.json`)
 - TypeScript strict mode is required; no `any` without an explicit suppression comment
 - Build output goes to `dist/` (CommonJS plus the `index.mjs` ESM entry, ES2020 target, no source maps) — never edit `dist/` directly
@@ -20,8 +20,9 @@ Library author: Joseph Baking (jpbaking). No external contributors at time of in
 
 - `extendError(name, options)` returns a real `class ... extends Parent`, so instances are native errors (`util.types.isNativeError`, `Error.isError`, `structuredClone`) — preserve this invariant
 - Parent constructors run: a non-`extendError` parent is called as `super(message, { cause })`; a parent carrying the `Symbol.for('error-extender.takesOptions')` marker receives the options object unchanged. The marker is inherited by `class X extends ...` subclasses and shared with other installed copies of the library, so never rename it
+- `AggregateError` itself is called as `super(errors, message, { cause })`; custom subclasses of it keep the usual `(message, { cause })`. Only classes that descend from it accept `errors`
 - Only the root `extendError` class in a chain resolves options, reading defaults from `new.target` so the most-derived class's defaults win
-- `message`, `data`, `cause`, and the `Caused by:`-extended `stack` are redefined read-only after `super`
+- `message`, `data`, `cause`, and the extended `stack` (`Error N of M:` entries, then `Caused by:`) are redefined read-only after `super`
 - `name` on the prototype stays writable, so `this.name = '...'` in a subclass works as it does on native errors
 - Do not call `Error.captureStackTrace`; native subclassing already starts the stack at the caller
 - `defaultMessage` inherits from parent if the child does not set one
@@ -30,7 +31,7 @@ Library author: Joseph Baking (jpbaking). No external contributors at time of in
 - `data` is non-enumerable unless `exposeData` is on, because it may hold secrets
 - Keep the overloads of `extendError` matching the runtime merge rules; `test/package/types.mts` tests them
 - Constructor aliases (`m`, `d`, `c`) must stay in sync with their long forms (`message`, `data`, `cause`)
-- `cause` accepts any value and must never make the constructor throw: it runs while the caller is handling a failure
+- `cause` and `errors` accept any value and must never make the constructor throw: they are read while the caller is handling a failure
 
 ## Verification
 
@@ -42,4 +43,4 @@ npm run build && npm run test:package   # public types, ESM/CJS entries, README 
 
 ## Child DOX Index
 
-- [src/helpers/AGENTS.md](helpers/AGENTS.md) — internal utility functions (`hiddenReadOnly`, `isPlainObject`, `merge`, `clone`, `describeCause`)
+- [src/helpers/AGENTS.md](helpers/AGENTS.md) — internal utility functions (`hiddenReadOnly`, `isPlainObject`, `merge`, `clone`, `describeCause`, `listErrors`, `describeErrors`, `takesOptions`)

@@ -303,4 +303,85 @@ describe('extendError', () => {
     expect(Object.keys(new Hidden(options))).toEqual([]);
     expect(JSON.stringify(new Hidden(options))).toBe('{}');
   });
+
+  describe('with an AggregateError parent', () => {
+    const BatchError = extendError('BatchError', { parent: AggregateError });
+
+    it('passes message, errors and cause to the right places', () => {
+      const errors = [new Error('first'), 'second'];
+      const cause = new Error('root');
+      const err = new BatchError({ message: 'abc', errors: new Set(errors), cause, data: 1 });
+      expect(err).toBeInstanceOf(AggregateError);
+      expect(types.isNativeError(err)).toBe(true);
+      expect(err.message).toBe('abc');
+      expect(err.errors).toEqual(errors);
+      expect(err.cause).toBe(cause);
+      expect(err.data).toBe(1);
+      expect(Object.keys(err)).toEqual([]);
+    });
+
+    it('has an empty list when no errors are given', () => {
+      expect(new BatchError({ message: 'abc' }).errors).toEqual([]);
+      expect(new BatchError({ message: 'abc' }).stack).not.toContain('Error 1 of');
+      expect(new BatchError().errors).toEqual([]);
+    });
+
+    it('prints the errors in the stack, before the cause', () => {
+      const inner = new (extendError('Inner'))({ message: 'first', cause: new Error('inner root') });
+      const err = new BatchError({ message: 'm', errors: [inner, 'second'], cause: new Error('root') });
+      const lines = err.stack!.split('\n');
+      expect(lines[0]).toBe('BatchError: m');
+      expect(lines[1]).toContain('index.test.ts');
+      expect(lines.filter((line) => !line.trim().startsWith('at '))).toEqual([
+        'BatchError: m',
+        '  Error 1 of 2: Inner: first',
+        '  Caused by: Error: inner root',
+        '  Error 2 of 2: second',
+        'Caused by: Error: root',
+      ]);
+    });
+
+    it('prints the errors of an AggregateError cause exactly once', () => {
+      const count = (text: string | undefined) => text!.split('Error 1 of 1: Error: inner').length - 1;
+      const errors = [new Error('inner')];
+      const NError = extendError('NError');
+      class Sub extends BatchError {}
+      for (const cause of [
+        new AggregateError(errors, 'native'),
+        new BatchError({ message: 'own', errors }),
+        new Sub({ message: 'sub', errors }),
+      ]) {
+        const err = new NError({ message: 'm', cause });
+        expect(count(err.stack)).toBe(1);
+        expect(count(new NError({ message: 'outer', cause: err }).stack)).toBe(1);
+      }
+    });
+
+    it('works through child and class-syntax subclasses', () => {
+      const Child = extendError('Child', { parent: BatchError });
+      class Sub extends BatchError {}
+      for (const err of [new Child({ errors: [1] }), new Sub({ errors: [1] })]) {
+        expect(err.errors).toEqual([1]);
+        expect(err.stack).toContain('Error 1 of 1: 1');
+      }
+    });
+
+    it('still calls a custom AggregateError subclass with (message, options)', () => {
+      class Custom extends AggregateError {
+        constructor(message: string, options?: ErrorOptions) {
+          super(['preset'], message, options);
+        }
+      }
+      const NError = extendError('NError', { parent: Custom });
+      expect(new NError({ message: 'm' }).message).toBe('m');
+      expect(new NError({ message: 'm' }).errors).toEqual(['preset']);
+      expect(new NError({ message: 'm', errors: ['given'] }).errors).toEqual(['given']);
+    });
+
+    it('ignores errors on classes with other parents', () => {
+      const err = new (extendError('NError'))({ errors: ['x'] } as object);
+      expect('errors' in err).toBe(false);
+      expect(err.stack).not.toContain('Error 1 of');
+    });
+  });
 });
