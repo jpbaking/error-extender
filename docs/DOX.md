@@ -12,5 +12,9 @@ Owns the static landing page (`index.html`), stylesheet (`style.css`), custom lo
 - Keep `CNAME` set to `error-extender.lazyway.io` and keep `.nojekyll` present.
 - Code examples and API options must stay accurate to `src/` and `README.md`.
 
+## Feature Map
+
+- **Landing page** — comparison, examples, API table, theme toggle, and copy buttons. Start: `index.html`. Files: `style.css`, `logo.svg`.
+
 ## Child DOX Index
 - (none)

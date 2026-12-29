@@ -1,3 +1,5 @@
+# test/package
+
 ## Purpose
 
 Checks `error-extender` as users install it, which the unit tests in `src/` cannot see.
@@ -23,3 +25,11 @@ Library author: Joseph Baking (jpbaking).
 ```
 npm run build && npm run test:package   # checks dist/, so build first
 ```
+
+## Feature Map
+
+- **Package check** — packs, installs, loads, and type-checks the package and README examples. Start: `check.mjs`. Files: `smoke.cjs`, `smoke.mjs`, `types.mts`.
+
+## Child DOX Index
+
+- (none)

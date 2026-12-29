@@ -1,3 +1,5 @@
+# src
+
 ## Purpose
 
 TypeScript source for the `error-extender` npm library. Owns the public API (`extendError`) and integrates the `helpers/` sub-module.
@@ -41,6 +43,15 @@ npm test       # vitest run --coverage
 npm run build && npm run test:package   # public types, ESM/CJS entries, README examples
 ```
 
+## Feature Map
+
+- **Class factory** — builds the named subclass, resolves its options, and picks the right parent call. Start: `index.ts` (`extendError`, `createRootClass`). Files: `helpers/takes-options.ts`.
+- **Defaults** — inherited message and data, deep-merged and copied for each instance. Start: `index.ts`. Files: `helpers/merge.ts`.
+- **Cause chains and error lists** — the `Caused by:` and `Error N of M:` text in `stack`, and the `errors` option. Start: `index.ts`. Files: `helpers/describe-errors.ts`.
+- **Exposing data** — the opt-in `exposeData` and its `toJSON()`. Start: `index.ts`.
+- **Public types** — inferred `data` types and constructor types. Start: `index.ts`.
+- **ESM entry** — re-exports the CommonJS build. Start: `index.mts`.
+
 ## Child DOX Index
 
-- [src/helpers/AGENTS.md](helpers/AGENTS.md) — internal utility functions (`hiddenReadOnly`, `isPlainObject`, `merge`, `clone`, `describeCause`, `listErrors`, `describeErrors`, `takesOptions`)
+- [src/helpers/DOX.md](helpers/DOX.md) — internal utility functions (`hiddenReadOnly`, `isPlainObject`, `merge`, `clone`, `describeCause`, `listErrors`, `describeErrors`, `takesOptions`)

@@ -1,3 +1,5 @@
+# .github/workflows
+
 ## Purpose
 
 GitHub Actions workflows for the `error-extender` npm library.
@@ -20,3 +22,11 @@ Library author: Joseph Baking (jpbaking).
 ## Verification
 
 Validate CI by inspecting the Actions tab after a push to main. Confirm a publish with `npm view error-extender version`.
+
+## Feature Map
+
+- **CI** — runs every check on each supported Node LTS line. Start: `ci.yml`.
+
+## Child DOX Index
+
+- (none)

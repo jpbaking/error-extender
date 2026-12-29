@@ -1,3 +1,5 @@
+# src/helpers
+
 ## Purpose
 
 Internal utility functions for `error-extender`. Not part of the public API; consumed only by `src/index.ts`.
@@ -26,3 +28,13 @@ Internal — no direct public consumers.
 ```
 npm test   # vitest run --coverage (coverage must remain at 100% for this folder)
 ```
+
+## Feature Map
+
+- **Merging and copying** — `isPlainObject`, `merge`, `clone`. Start: `merge.ts`.
+- **Stack text** — causes and error lists. Start: `describe-errors.ts`. Files: `takes-options.ts`.
+- **Read-only properties** — `hiddenReadOnly`. Start: `hidden-readonly.ts`.
+
+## Child DOX Index
+
+- (none)
