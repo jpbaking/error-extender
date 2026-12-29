@@ -4,13 +4,31 @@
   "description": "Simplifies creation of custom Error classes for Node.js",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "dist"
   ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "build": "tsc",
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc",
     "test": "vitest run --coverage",
-    "lint": "eslint src"
+    "test:package": "node test/package/check.mjs",
+    "lint": "eslint src",
+    "prepublishOnly": "npm run lint && npm test && npm run build && npm run test:package"
   },
   "repository": {
     "type": "git",
@@ -29,7 +47,7 @@
   "bugs": {
     "url": "https://github.com/jpbaking/error-extender/issues"
   },
-  "homepage": "https://github.com/jpbaking/error-extender#readme",
+  "homepage": "https://error-extender.lazyway.io",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",

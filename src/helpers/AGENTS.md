@@ -9,13 +9,15 @@ Internal — no direct public consumers.
 ## Local Contracts
 
 - `hidden-readonly.ts` — exports `hiddenReadOnly(obj, key, value)`: defines a non-enumerable, non-writable, non-configurable property on `obj`
-- `merge.ts` — exports `isPlainObject(value)` (guards by `constructor === Object`) and `merge(...objects)` (deep-merge for plain objects, last-write-wins for scalars)
-- Tests are co-located as `.test.ts` files; full coverage required (both files are at 100% per coverage reports)
+- `merge.ts` — exports `isPlainObject(value)` (guards by `constructor === Object`) and `merge(...objects)` (deep-merge for plain objects, last-write-wins for scalars), and `clone(value)` (deep-copies plain objects and arrays, keeps everything else by reference)
+- `describe-cause.ts` — exports `describeCause(cause)`: the text after `Caused by: `; must never throw
+- Tests are co-located as `.test.ts` files; full coverage required. `describe-cause.ts` is covered through `src/index.test.ts`
 
 ## Work Guidance
 
 - `hiddenReadOnly` must never expose the property to `JSON.stringify` (enumerable: false is the invariant)
 - `merge` recurses only when both the accumulator key and incoming key are plain objects; any other type combination overwrites
+- `merge` and `clone` must skip `__proto__` keys; assigning one would replace the result's prototype
 - Do not export these helpers from `src/index.ts`
 
 ## Verification

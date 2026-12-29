@@ -1,5 +1,6 @@
-import { types } from 'node:util';
-import { describe, it, expect } from 'vitest';
+import { inspect, types } from 'node:util';
+import { runInNewContext } from 'node:vm';
+import { describe, it, expect, vi } from 'vitest';
 import { extendError } from './index';
 import { hiddenReadOnly } from './helpers/hidden-readonly';
 
@@ -70,8 +71,8 @@ describe('extendError', () => {
     const last = new NError({ cause: first, message: 'last wrapper' });
 
     expect(last.message).toBe('last wrapper');
-    expect(last.cause?.message).toBe('first wrapper');
-    expect((last.cause as typeof first).cause?.message).toBe('the root error');
+    expect(last.cause).toBe(first);
+    expect(first.cause).toBe(root);
 
     const firstParts = first.stack!.split('Caused by: ');
     expect(firstParts).toHaveLength(2);
@@ -106,9 +107,29 @@ describe('extendError', () => {
     expect(() => extendError('X', { parent: Date as unknown as new () => Error })).toThrow(TypeError);
   });
 
-  it('throws when cause is not an Error instance', () => {
+  it('accepts any thrown value as cause', () => {
     const NError = extendError('NError');
-    expect(() => new NError({ cause: 'oops' as unknown as Error })).toThrow(TypeError);
+    const foreign: unknown = runInNewContext('new TypeError("other realm")');
+    expect(foreign).not.toBeInstanceOf(Error);
+
+    for (const [cause, text] of [
+      ['a string', 'a string'],
+      [0, '0'],
+      [{ code: 1 }, '[object Object]'],
+      [Object.create(null), '[object Object]'],
+      [foreign, 'TypeError: other realm'],
+    ]) {
+      const err = new NError({ message: 'wrapper', cause });
+      expect(err.cause).toBe(cause);
+      expect(err.stack!.split('Caused by: ')[1].split('\n')[0]).toBe(text);
+    }
+  });
+
+  it('adds no Caused by section for a null or undefined cause', () => {
+    const NError = extendError('NError');
+    expect(new NError({ cause: null }).cause).toBeNull();
+    expect(new NError({ cause: null }).stack).not.toContain('Caused by');
+    expect('cause' in new NError({ cause: undefined })).toBe(false);
   });
 
   it('produces genuine native errors', () => {
@@ -184,5 +205,88 @@ describe('extendError', () => {
     expect(err.message).toBe('parent default');
     expect(err.data).toEqual({ status: 504, code: 'E_PARENT' });
     expect(err.stack!.split('\n')[1]).toContain('index.test.ts');
+  });
+
+  it('inherits defaultData when the child sets none', () => {
+    const NError = extendError('NError', { defaultData: { status: 500 } });
+    const SError = extendError('SError', { parent: NError });
+    const TError = extendError('TError', { parent: SError });
+    expect(TError.defaultData).toEqual({ status: 500 });
+    expect(new TError().data).toEqual({ status: 500 });
+    expect(new TError({ data: { status: 404 } }).data).toEqual({ status: 404 });
+
+    const Scalar = extendError('Scalar', { defaultData: 'parent data' });
+    expect(new (extendError('Child', { parent: Scalar }))().data).toBe('parent data');
+  });
+
+  it('lets a child replace inherited defaultData with null', () => {
+    const NError = extendError('NError', { defaultData: { status: 500 } });
+    expect(new (extendError('SError', { parent: NError, defaultData: null }))().data).toBeNull();
+  });
+
+  it('extends a class-syntax subclass of a generated class', () => {
+    const NError = extendError('NError', { defaultData: { status: 500 } });
+    class Middle extends NError {
+      readonly retryable = true;
+    }
+    const SError = extendError('SError', { parent: Middle });
+    const cause = new Error('root');
+
+    const err = new SError({ message: 'boom', data: { status: 404 }, cause });
+    expect(err).toBeInstanceOf(Middle);
+    expect((err as unknown as Middle).retryable).toBe(true);
+    expect(err.message).toBe('boom');
+    expect(err.data).toEqual({ status: 404 });
+    expect(err.cause).toBe(cause);
+    expect(err.stack!.split('Caused by: ')).toHaveLength(2);
+  });
+
+  it('extends a class made by another copy of the library', async () => {
+    const NError = extendError('NError', { defaultData: { status: 500 } });
+    vi.resetModules();
+    const other = await import('./index');
+    expect(other.extendError).not.toBe(extendError);
+
+    const SError = other.extendError('SError', { parent: NError });
+    const err = new SError({ message: 'boom', data: { status: 404 }, cause: new Error('root') });
+    expect(err).toBeInstanceOf(NError);
+    expect(err.message).toBe('boom');
+    expect(err.data).toEqual({ status: 404 });
+    expect(err.stack!.split('Caused by: ')).toHaveLength(2);
+  });
+
+  it('gives each instance its own copy of the defaults', () => {
+    const NError = extendError('NError', { defaultData: { status: 500, tags: ['a'], body: { x: 1 } } });
+    const first = new NError();
+    first.data!.status = 1;
+    first.data!.tags.push('b');
+    const second = new NError({ data: { status: 404 } });
+    second.data!.body.x = 2;
+
+    expect(NError.defaultData).toEqual({ status: 500, tags: ['a'], body: { x: 1 } });
+    expect(new NError().data).toEqual({ status: 500, tags: ['a'], body: { x: 1 } });
+  });
+
+  it('keeps data out of serialized output by default', () => {
+    const err = new (extendError('NError'))({ message: 'm', data: { secret: 1 } });
+    expect(Object.keys(err)).toEqual([]);
+    expect(JSON.stringify(err)).toBe('{}');
+    expect(inspect(err)).not.toContain('secret');
+  });
+
+  it('exposes data when asked, and lets children inherit or undo that', () => {
+    const NError = extendError('NError', { exposeData: true });
+    const SError = extendError('SError', { parent: NError });
+    const Hidden = extendError('Hidden', { parent: SError, exposeData: false });
+    const options = { message: 'm', data: { id: 7 } };
+
+    const err = new SError(options);
+    expect(Object.keys(err)).toEqual(['data']);
+    expect(inspect(err)).toContain('id: 7');
+    expect(JSON.parse(JSON.stringify(err))).toEqual({ name: 'SError', message: 'm', data: { id: 7 } });
+    expect(Object.keys(new SError())).toEqual([]);
+
+    expect(Object.keys(new Hidden(options))).toEqual([]);
+    expect(JSON.stringify(new Hidden(options))).toBe('{}');
   });
 });

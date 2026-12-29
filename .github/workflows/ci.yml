@@ -19,13 +19,19 @@ concurrency:
 jobs:
   ci:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every LTS line that still gets updates: https://github.com/nodejs/release#release-schedule
+        node-version: [22, 24, 26]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version: ${{ matrix.node-version }}
       - run: npm ci
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: npm run test:package

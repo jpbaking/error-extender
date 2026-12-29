@@ -8,13 +8,12 @@ Library author: Joseph Baking (jpbaking).
 
 ## Local Contracts
 
-- `ci.yml` — triggers on push to main and on pull requests to main; runs lint → test → build. No publish step. A newer push cancels the run it makes outdated.
-- Node version pinned to 26, the active LTS (the library itself targets ES2020)
-- Publishing to npm is manual: `npm publish` from the repo root (requires npm 2FA OTP). Creating a GitHub release does NOT publish.
+- `ci.yml` — triggers on push to main and on pull requests to main; runs lint → test → build → test:package. No publish step. A newer push cancels the run it makes outdated.
+- The job runs on every Node LTS line that still gets updates (22, 24, 26). When a line starts or ends, update the matrix, `engines` in `package.json`, and the README's Install section together
+- Publishing to npm is manual: `npm publish` from the repo root (requires npm 2FA OTP). `prepublishOnly` runs lint → test → build → test:package first, so a stale `dist/` can't ship. Creating a GitHub release does NOT publish.
 
 ## Work Guidance
 
-- Run lint → test → build before any manual `npm publish`
 - Do not add separate lint/test/build-only workflows unless there is a clear need (e.g., PR checks)
 - If publishing is re-automated, gate the publish step behind lint and test in sequence and restore this contract
 
