@@ -88,6 +88,42 @@ describe('describeCause', () => {
     ]);
   });
 
+  it('follows native causes, which stacks leave out', () => {
+    const root = new AggregateError([new Error('listed', { cause: 'why' })], 'root');
+    const error = new Error('top', { cause: new Error('mid', { cause: root }) });
+    expect(withoutFrames(describeCause(error))).toEqual([
+      'Error: top',
+      'Caused by: Error: mid',
+      'Caused by: AggregateError: root',
+      '  Error 1 of 1: Error: listed',
+      '  Caused by: why',
+    ]);
+  });
+
+  it('does not repeat a cause the stack already shows', () => {
+    const error = new Error('top', { cause: new Error('root') });
+    error.stack += '\nCaused by: Error: root';
+    expect(describeCause(error)).toBe(error.stack);
+  });
+
+  it('skips null causes and cause() methods', () => {
+    for (const cause of [null, undefined, () => new Error('root')]) {
+      const error = new Error('top', { cause });
+      expect(describeCause(error)).toBe(error.stack);
+    }
+  });
+
+  it('stops at causes that form a loop', () => {
+    const first = new Error('first');
+    const second = new Error('second', { cause: first });
+    first.cause = second;
+    expect(withoutFrames(describeCause(first))).toEqual([
+      'Error: first',
+      'Caused by: Error: second',
+      'Caused by: Error: first',
+    ]);
+  });
+
   it('keeps the stack when reading the list fails', () => {
     const error = new AggregateError([], 'm');
     Object.defineProperty(error, 'errors', {

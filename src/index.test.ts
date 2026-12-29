@@ -86,6 +86,20 @@ describe('extendError', () => {
     expect(lastParts[2].split('\n')[0]).toBe('Error: the root error');
   });
 
+  it('prints each cause once when native errors sit between generated ones', () => {
+    const NError = extendError('NError');
+    const root = new Error('root');
+    const inner = new NError({ message: 'inner', cause: new Error('native', { cause: root }) });
+    const outer = new NError({ message: 'outer', cause: new Error('middle', { cause: inner }) });
+    expect(outer.stack!.split('\n').filter((line) => !line.trim().startsWith('at '))).toEqual([
+      'NError: outer',
+      'Caused by: Error: middle',
+      'Caused by: NError: inner',
+      'Caused by: Error: native',
+      'Caused by: Error: root',
+    ]);
+  });
+
   it('handles causes without a stack', () => {
     const NError = extendError('NError');
     const root = new Error('the root error');

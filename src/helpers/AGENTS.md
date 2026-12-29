@@ -11,7 +11,7 @@ Internal — no direct public consumers.
 - `hidden-readonly.ts` — exports `hiddenReadOnly(obj, key, value)`: defines a non-enumerable, non-writable, non-configurable property on `obj`
 - `merge.ts` — exports `isPlainObject(value)` (guards by `constructor === Object`) and `merge(...objects)` (deep-merge for plain objects, last-write-wins for scalars), and `clone(value)` (deep-copies plain objects and arrays, keeps everything else by reference)
 - `takes-options.ts` — exports the `takesOptions` marker symbol
-- `describe-errors.ts` — exports `describeCause(cause)` (the text after `Caused by: `, including the errors of a native `AggregateError`; must never throw), `listErrors(errors)` (the `errors` option as an array; must never throw) and `describeErrors(errors)` (their indented stack text, at most 10)
+- `describe-errors.ts` — exports `describeCause(cause)` (the text after `Caused by: `, including the causes and `AggregateError` errors that native stacks leave out; must never throw or print a cause twice), `listErrors(errors)` (the `errors` option as an array; must never throw) and `describeErrors(errors)` (their indented stack text, at most 10)
 - Tests are co-located as `.test.ts` files; full coverage required. `takes-options.ts` is covered through `src/index.test.ts`
 
 ## Work Guidance

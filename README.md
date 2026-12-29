@@ -367,7 +367,7 @@ console.log(err.data);
 
 ### Cause Chain in Stack Traces
 
-Each `Caused by:` section appends the full stack of the causing error, arbitrarily deep. A cause without a stack, such as a thrown string, is converted with `String(cause)`; a `null` cause adds no section. If the cause is an `AggregateError`, such as one from `Promise.any()`, its individual errors are printed too, although its own stack leaves them out.
+Each `Caused by:` section appends the full stack of the causing error, arbitrarily deep. That includes causes set on native errors, such as the connection error behind a failed `fetch()`. A cause without a stack, such as a thrown string, is converted with `String(cause)`; a `null` cause adds no section. If the cause is an `AggregateError`, such as one from `Promise.any()`, its individual errors are printed too, although its own stack leaves them out.
 
 ```typescript
 // TypeScript
