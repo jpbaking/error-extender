@@ -1,6 +1,7 @@
-import { describeCause } from './helpers/describe-cause';
+import { describeCause, describeErrors, listErrors } from './helpers/describe-errors';
 import { hiddenReadOnly } from './helpers/hidden-readonly';
 import { clone, isPlainObject, merge } from './helpers/merge';
+import { takesOptions } from './helpers/takes-options';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyErrorConstructor = new (...args: any[]) => Error;
@@ -45,6 +46,45 @@ export interface ExtendedErrorConstructor<TData = unknown, TInput = TData> {
   readonly defaultData?: TData;
   readonly exposeData?: boolean;
 }
+
+export interface AggregateErrorConstructorOptions<TData = unknown>
+  extends ErrorConstructorOptions<TData> {
+  /** The individual errors, as in native `AggregateError` */
+  errors?: Iterable<unknown>;
+}
+
+export interface ExtendedAggregateError<TData = unknown> extends ExtendedError<TData> {
+  // `any`, as in TypeScript's own AggregateError
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  errors: any[];
+}
+
+/**
+ * A class made by `extendError` whose parent is, or descends from,
+ * `AggregateError`. It doesn't extend ExtendedErrorConstructor, because that
+ * would add a second `new` signature, and `InstanceType` reads the last one.
+ */
+export interface ExtendedAggregateErrorConstructor<TData = unknown, TInput = TData> {
+  new (options?: AggregateErrorConstructorOptions<TInput>): ExtendedAggregateError<TData>;
+  readonly defaultMessage?: string;
+  readonly defaultData?: TData;
+  readonly exposeData?: boolean;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyAggregateErrorConstructor = new (...args: any[]) => Error & { errors: any[] };
+
+/**
+ * Picks the aggregate type when `TParent` descends from `AggregateError`. Its
+ * `errors` is `any[]`, which tells it apart from an unrelated class that has,
+ * say, `errors: string[]`.
+ */
+export type ConstructorFor<TParent extends AnyErrorConstructor, TData, TInput> =
+  InstanceType<TParent> extends { errors: (infer TItem)[] }
+    ? 0 extends 1 & TItem
+      ? ExtendedAggregateErrorConstructor<TData, TInput>
+      : ExtendedErrorConstructor<TData, TInput>
+    : ExtendedErrorConstructor<TData, TInput>;
 
 /** Object types that are replaced as a whole, never merged key by key. */
 type Unmergeable =
@@ -97,21 +137,25 @@ interface ErrorDefaults {
   exposeData?: boolean;
 }
 
-// Marks classes whose constructor takes an options object rather than
-// (message, options), so a child must forward its arguments unchanged. A
-// registered symbol on the class is inherited by `class X extends ...`
-// subclasses and recognized by other installed copies of this library.
-const takesOptions = Symbol.for('error-extender.takesOptions');
-
 function createRootClass(Parent: AnyErrorConstructor): AnyErrorConstructor {
+  const isAggregate = Parent === AggregateError || Parent.prototype instanceof AggregateError;
+
   const Root = class extends Parent {
-    constructor(opts: ErrorConstructorOptions = {}) {
+    constructor(opts: AggregateErrorConstructorOptions = {}) {
       // new.target is the most-derived class, so its defaults win.
       const { defaultMessage, defaultData, exposeData } = new.target as ErrorDefaults;
 
       const cause = opts.c ?? opts.cause;
       const message = opts.m || opts.message || defaultMessage || '';
-      super(message, cause === undefined ? undefined : { cause });
+      const nativeOptions = cause === undefined ? undefined : { cause };
+      const errors = isAggregate ? listErrors(opts.errors) : [];
+      // Only AggregateError itself takes the errors first. A custom subclass is
+      // called like any other custom parent.
+      super(
+        ...(Parent === AggregateError
+          ? [errors, message, nativeOptions]
+          : [message, nativeOptions])
+      );
       hiddenReadOnly(this, 'message', message);
 
       // Defaults are copied so that changing one error's data can't leak into
@@ -132,13 +176,23 @@ function createRootClass(Parent: AnyErrorConstructor): AnyErrorConstructor {
         configurable: false,
       });
 
+      if (isAggregate && opts.errors !== undefined) {
+        // Replaces whatever a custom subclass made of its arguments.
+        Object.defineProperty(this, 'errors', {
+          value: errors,
+          enumerable: false,
+          writable: true,
+          configurable: true,
+        });
+      }
+
+      let details = describeErrors(errors);
       if (cause !== undefined) {
         hiddenReadOnly(this, 'cause', cause);
         // `cause: null` is how callback-style code says "no cause".
-        if (cause !== null) {
-          hiddenReadOnly(this, 'stack', `${this.stack}\nCaused by: ${describeCause(cause)}`);
-        }
+        if (cause !== null) details += `\nCaused by: ${describeCause(cause)}`;
       }
+      if (details) hiddenReadOnly(this, 'stack', `${this.stack}${details}`);
     }
   };
   hiddenReadOnly(Root, takesOptions, true);
@@ -150,18 +204,28 @@ function toJSON(this: ExtendedError): Pick<ExtendedError, 'name' | 'message' | '
 }
 
 // The first two overloads infer types from `parent`. An explicit type argument,
-// as in `extendError<MyData>(...)`, skips them.
+// as in `extendError<MyData>(...)`, skips them, so AggregateError parents need
+// their own pair.
 export function extendError<TParent extends AnyErrorConstructor, TDefault>(
   name: string,
   options: ExtendOptions<TDefault> & { parent: TParent; defaultData: TDefault }
-): ExtendedErrorConstructor<
+): ConstructorFor<
+  TParent,
   MergeData<DataOf<TParent>, TDefault>,
   MergeData<DataInputOf<TParent>, DeepPartial<TDefault>>
 >;
 export function extendError<TParent extends AnyErrorConstructor>(
   name: string,
   options: ExtendOptions<undefined> & { parent: TParent }
-): ExtendedErrorConstructor<DataOf<TParent>, DataInputOf<TParent>>;
+): ConstructorFor<TParent, DataOf<TParent>, DataInputOf<TParent>>;
+export function extendError<TData>(
+  name: string,
+  options: ExtendOptions<TData> & { parent: AnyAggregateErrorConstructor; defaultData: TData }
+): ExtendedAggregateErrorConstructor<TData, DeepPartial<TData>>;
+export function extendError<TData>(
+  name: string,
+  options: ExtendOptions<TData> & { parent: AnyAggregateErrorConstructor }
+): ExtendedAggregateErrorConstructor<TData>;
 export function extendError<TData>(
   name: string,
   options: ExtendOptions<TData> & { defaultData: TData }

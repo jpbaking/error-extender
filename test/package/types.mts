@@ -74,6 +74,31 @@ expectType<{ status: number }>()(
 const Explicit = extendError<{ other: string }>('Explicit', { parent: AppError });
 expectType<string | undefined>()(new Explicit({ data: { other: 'x' } }).data?.other, true);
 
+// AggregateError parents add `errors`; other classes don't accept it.
+const Batch = extendError('Batch', { parent: AggregateError });
+expectType<any[]>()(new Batch({ message: 'm', errors: new Set([1]), data: 1 }).errors, true);
+// @ts-expect-error not a list
+new Batch({ errors: 1 });
+// @ts-expect-error errors needs an AggregateError parent
+new AppError({ errors: [] });
+const BatchChild = extendError('BatchChild', { parent: Batch, defaultData: { status: 1 } });
+expectType<number>()(new BatchChild({ errors: [], data: {} }).data!.status, true);
+expectType<any[]>()(new (extendError('G', { parent: BatchChild }))({ errors: [] }).errors, true);
+const asPlain: ExtendedErrorConstructor<unknown> = Batch;
+new asPlain({ message: 'm' });
+const TypedBatch = extendError<{ id: string }>('TypedBatch', { parent: AggregateError });
+expectType<string | undefined>()(new TypedBatch({ errors: [], data: { id: 'a' } }).data?.id, true);
+const TypedDefault = extendError<{ id: string; n: number }>('TypedDefault', {
+  parent: AggregateError,
+  defaultData: { id: 'a', n: 1 },
+});
+new TypedDefault({ errors: [], data: { n: 2 } });
+class ValidationError extends Error {
+  errors: string[] = [];
+}
+// @ts-expect-error a parent's own unrelated `errors` doesn't add the option
+new (extendError('V', { parent: ValidationError }))({ errors: [] });
+
 // Annotations and wrappers written against earlier versions.
 const annotated: ExtendedErrorConstructor<{ status: number }> = extendError('A', {
   defaultData: { status: 1 },
