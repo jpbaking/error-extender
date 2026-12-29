@@ -203,7 +203,14 @@ export function extendError(
     takesOptions in Parent ? class extends Parent {} : createRootClass(Parent);
 
   Object.defineProperty(ExtendedErrorImpl, 'name', { value: name, configurable: true });
-  hiddenReadOnly(ExtendedErrorImpl.prototype, 'name', name);
+  // Writable, as on native errors: a read-only `name` here would make the common
+  // `this.name = '...'` in a subclass constructor throw.
+  Object.defineProperty(ExtendedErrorImpl.prototype, 'name', {
+    value: name,
+    enumerable: false,
+    writable: true,
+    configurable: true,
+  });
   hiddenReadOnly(ExtendedErrorImpl, 'defaultMessage', defaultMessage);
   hiddenReadOnly(ExtendedErrorImpl, 'defaultData', defaultData);
   hiddenReadOnly(ExtendedErrorImpl, 'exposeData', exposeData);
