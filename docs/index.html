@@ -126,8 +126,8 @@
       <div class="wrap">
         <div class="section-head">
           <p class="eyebrow">The gap in native JS</p>
-          <h2>Cause chains appear in logs with zero custom serializers.</h2>
-          <p>Most loggers (Winston, Pino, log aggregators) serialize only <code>error.stack</code>. Native <code>Error.cause</code> stays invisible until you write custom formatters everywhere. <code>error-extender</code> bakes each <code>Caused by:</code> frame straight into the stack string.</p>
+          <h2>Cause chains appear wherever error.stack is logged.</h2>
+          <p>Many tools log only <code>error.stack</code>, where native <code>Error.cause</code> never shows up. <code>error-extender</code> bakes each <code>Caused by:</code> section straight into the stack string. Tools that already follow native causes, such as Pino, work too, but print the inner causes more than once.</p>
         </div>
         <div class="compare">
           <div class="compare-card">
@@ -141,7 +141,7 @@ const err = new Error('query failed', { cause: root });
 console.error(err.stack);
 <span class="t-dim">// Error: query failed
 //     at Object.&lt;anonymous&gt; (/app/index.js:2:13)
-// (root cause never appears — most loggers stop here)</span></code></pre>
+// (root cause never appears)</span></code></pre>
           </div>
           <div class="compare-card after">
             <div class="compare-head">
@@ -304,6 +304,11 @@ err.data;    // { status: 500, retryable: true, source: 'postgres' }</code></pre
                 <td><code>defaultData</code></td>
                 <td><code>TData</code></td>
                 <td>Fallback structured payload. Deep-merged across parent → child → instance when values are plain objects.</td>
+              </tr>
+              <tr>
+                <td><code>exposeData</code></td>
+                <td><code>boolean</code></td>
+                <td>Includes <code>data</code> in logs and <code>JSON.stringify</code>. Off by default, because <code>data</code> may hold secrets. Inherited by child classes.</td>
               </tr>
             </tbody>
           </table>

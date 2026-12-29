@@ -6,9 +6,11 @@ Simplifies creation of custom `Error` classes for Node.js, with cause-chaining s
 
 Modern JavaScript has `Error.cause` and class-based custom errors — but there are real gaps that `error-extender` fills.
 
-### Cause chains appear in logs without any custom formatter
+### Cause chains appear wherever `error.stack` is logged
 
-Most loggers (Winston, Pino, etc.) and log aggregators serialize only `error.stack`. Native `Error.cause` is invisible to them unless you write a custom serializer for every tool in your pipeline. `error-extender` appends each `Caused by:` frame directly into the stack string, so the full chain appears wherever stack traces are written — no extra setup.
+Many tools log only `error.stack` (Winston's `errors({ stack: true })` format, for example), and native `Error.cause` never shows up there. `error-extender` appends each `Caused by:` section to the stack string itself, so the full chain appears wherever stack traces are written — no extra setup.
+
+Some tools already follow native causes, including Pino's default error serializer and Node's own `console.error(err)`. They work with `error-extender` too, but print the inner causes more than once. If those are your only log outputs, you don't need this feature.
 
 ```javascript
 // Native — cause is invisible in error.stack
@@ -18,7 +20,7 @@ console.error(err.stack);
 // Error: query failed
 //     at Object.<anonymous> (/app/index.js:2:13)
 //     ...
-// (cause never appears — most loggers stop here)
+// (cause never appears)
 
 // error-extender — full chain baked into the stack string
 const { extendError } = require('error-extender');
@@ -51,7 +53,9 @@ class HttpError extends Error {
     this.body = body;
   }
 }
+```
 
+```typescript
 // error-extender — typed data in one call, no boilerplate
 import { extendError } from 'error-extender';
 
@@ -117,6 +121,8 @@ Instances are genuine `Error` objects, not look-alikes. `Error.isError(err)`, `u
 npm install error-extender
 ```
 
+Requires Node.js 22 or later. Tested on every supported LTS line (currently 22, 24, and 26). Works with both `import` and `require`.
+
 ## Quick Start
 
 **TypeScript**
@@ -178,7 +184,8 @@ The second argument accepts options:
 | ---------------- | ---------------------------------------- | ---------------------------------------- |
 | `parent`         | `Error` constructor _(or subclass of it)_ | Parent error class to extend (default: `Error`). Its constructor is called as `super(message, { cause })` unless it was made by `extendError` |
 | `defaultMessage` | `string`                                 | Fallback message when none is provided   |
-| `defaultData`    | `any`                                    | Fallback data (deep-merged with instance `data` if both are plain objects) |
+| `defaultData`    | `any`                                    | Fallback data (deep-merged with instance `data` if both are plain objects). Each instance gets its own copy of the plain objects and arrays in it |
+| `exposeData`     | `boolean`                                | Include `data` in logs and JSON (default: `false`, or the parent's setting). See [Logging `data`](#logging-data) |
 
 ### Error Hierarchies
 
@@ -216,7 +223,7 @@ console.log(err instanceof Error);         // true
 
 ### Default Message & Data Inheritance
 
-`defaultMessage` and `defaultData` cascade down the hierarchy. Children inherit parent defaults and can override or extend them.
+`defaultMessage` and `defaultData` cascade down the hierarchy. Children inherit parent defaults and can override or extend them; a child that sets no `defaultData` gets its parent's.
 
 ```typescript
 // TypeScript
@@ -276,7 +283,7 @@ Custom errors accept a single options object:
 | :-------- | :---: | ------------------- | -------------------------------- |
 | `message` | `m`   | `string`            | Error message                    |
 | `data`    | `d`   | `any`               | Arbitrary attached data          |
-| `cause`   | `c`   | `instanceof Error`  | The underlying cause             |
+| `cause`   | `c`   | `any`               | The underlying cause: usually an `Error`, but any thrown value works |
 
 Aliases (`m`, `d`, `c`) are evaluated first; if `m` is truthy it takes precedence over `message`.
 
@@ -292,7 +299,7 @@ try {
   throw new ServiceError({
     message: 'Failed to call downstream service.',
     data: { ref: '7e9f876ca116' },
-    cause: err as Error,
+    cause: err,
   });
 }
 ```
@@ -321,7 +328,7 @@ In addition to the standard `name`, `message`, and `stack`:
 | property | description                              |
 | -------- | ---------------------------------------- |
 | `data`   | The resolved data (instance `data` deep-merged with `defaultData` when both are plain objects) |
-| `cause`  | The causing `Error` instance             |
+| `cause`  | The cause, exactly as passed in          |
 
 ### Instance `data` Merges with `defaultData`
 
@@ -358,7 +365,7 @@ console.log(err.data);
 
 ### Cause Chain in Stack Traces
 
-Each `Caused by:` section appends the full stack of the causing error, arbitrarily deep.
+Each `Caused by:` section appends the full stack of the causing error, arbitrarily deep. A cause without a stack, such as a thrown string, is converted with `String(cause)`; a `null` cause adds no section.
 
 ```typescript
 // TypeScript
@@ -371,10 +378,10 @@ try {
   try {
     throw new Error('connection refused');
   } catch (root) {
-    throw new DatabaseError({ message: 'Query failed.', cause: root as Error });
+    throw new DatabaseError({ message: 'Query failed.', cause: root });
   }
 } catch (dbErr) {
-  throw new ServiceError({ message: 'Could not load user.', cause: dbErr as Error });
+  throw new ServiceError({ message: 'Could not load user.', cause: dbErr });
 }
 ```
 
@@ -410,9 +417,44 @@ Caused by: Error: connection refused
     ...
 ```
 
+### Logging `data`
+
+By default `data` is non-enumerable, so it stays out of `console.error`, `JSON.stringify`, and loggers. Set `exposeData: true` to include it; child classes inherit the setting and can turn it off again with `exposeData: false`.
+
+```typescript
+import { extendError } from 'error-extender';
+
+const AppError = extendError('AppError', { exposeData: true });
+
+const err = new AppError({ message: 'Lookup failed.', data: { requestId: '7e9f' } });
+
+console.log(JSON.stringify(err));
+// {"name":"AppError","message":"Lookup failed.","data":{"requestId":"7e9f"}}
+```
+
+This makes `data` enumerable, which is what Winston, Pino, and `console.error` look for, and adds a `toJSON()` method for `JSON.stringify`. `toJSON()` leaves out the stack and cause. Only turn it on for errors whose `data` never holds secrets, because it will end up anywhere the error is logged or sent.
+
 ### TypeScript: Typed `data`
 
-Pass a type parameter to get full type safety on `data` and `defaultData`.
+Types are inferred from `defaultData` and `parent`. Fields that have a default are optional when you create an error:
+
+```typescript
+import { extendError } from 'error-extender';
+
+const AppError = extendError('AppError', { defaultData: { status: 500 } });
+
+const DatabaseError = extendError('DatabaseError', {
+  parent: AppError,
+  defaultData: { table: 'unknown' },
+});
+
+const err = new DatabaseError({ data: { table: 'users' } });
+
+err.data?.status; // number — inherited from AppError
+err.data?.table;  // string
+```
+
+Pass a type parameter to set the type yourself. It replaces the type inferred from `parent`, so include any inherited fields you need.
 
 ```typescript
 import { extendError } from 'error-extender';
@@ -451,9 +493,18 @@ err.message;   // 'A service error has occurred.'
 
 To change `name`, `defaultMessage`, or `defaultData`, use `extendError(name, { parent })` instead; those properties are read-only.
 
+## Upgrading from 3.0
+
+- **`cause` accepts any value.** A non-`Error` cause no longer throws a `TypeError`. In TypeScript, `err.cause` is now `unknown`, as in native `Error`, so narrow it (`err.cause instanceof Error`) before use.
+- **Children inherit `defaultData`.** A child that sets none used to get `undefined`.
+- **Child classes inherit their parent's `data` type.** A child whose `data` has a different shape needs a type parameter: `extendError<MyData>('Child', { parent })`.
+- **The default import is the function in native ES modules.** `import extendError from 'error-extender'` used to give an object there. If you worked around that with `.default` or `.extendError`, remove the workaround.
+- **Only the package root can be imported.** Deep paths such as `error-extender/dist/index.js` no longer resolve.
+- **Mixing installed copies works** when both are newer than 3.0.0.
+
 ## Upgrading from 2.x
 
-The API is unchanged. Under the hood, 3.x builds a real `class ... extends Parent` instead of linking prototypes, so:
+3.x keeps the 2.x API. Under the hood, it builds a real `class ... extends Parent` instead of linking prototypes, so:
 
 - **Parent constructors now run.** A custom `parent` that was not made by `extendError` is called as `super(message, { cause })`. If its constructor expects other arguments, wrap it or adapt its signature.
 - **Instances are native errors.** `Error.isError`, `util.types.isNativeError`, `Object.prototype.toString` (`[object Error]`), and `structuredClone` now treat them as errors. Code that relied on the old results will see different values.
