@@ -33,18 +33,35 @@ function hidesErrors(cause: unknown): cause is AggregateError {
 }
 
 /**
- * Text for a `Caused by:` section or a listed error. Reads `stack` from any
- * object, so errors from another realm work too, and never throws: it runs
- * while the caller is already handling a failure. `ancestors` stops a list that
- * contains itself from being followed forever.
+ * The cause of an error whose stack leaves it out, as native ones do. A stack
+ * that already has a `Caused by:` section, like those made by this library, is
+ * complete. Some older libraries have a `cause()` method, which is skipped.
+ */
+function hiddenCause(error: unknown, stack: string): unknown {
+  const { cause } = error as { cause?: unknown };
+  return typeof cause === 'function' || stack.includes('\nCaused by: ') ? undefined : cause;
+}
+
+/**
+ * Text for a `Caused by:` section or a listed error, followed by the errors and
+ * causes its own stack leaves out. Reads `stack` from any object, so errors
+ * from another realm work too, and never throws: it runs while the caller is
+ * already handling a failure. `ancestors` stops errors that contain or cause
+ * themselves from being followed forever.
  */
 export function describeCause(cause: unknown, ancestors: unknown[] = []): string {
   let text: string | undefined;
   try {
     const stack = (cause as { stack?: unknown }).stack;
-    text = typeof stack === 'string' ? stack : String(cause);
-    if (hidesErrors(cause) && !ancestors.includes(cause)) {
-      text += describeErrors(cause.errors, [...ancestors, cause]);
+    if (typeof stack !== 'string') return String(cause);
+    text = stack;
+    if (ancestors.includes(cause)) return text;
+
+    const path = [...ancestors, cause];
+    if (hidesErrors(cause)) text += describeErrors(cause.errors, path);
+    const next = hiddenCause(cause, stack);
+    if (next !== undefined && next !== null) {
+      text += `\nCaused by: ${describeCause(next, path)}`;
     }
     return text;
   } catch {
