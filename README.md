@@ -493,14 +493,14 @@ err.message;   // 'A service error has occurred.'
 
 To change `name`, `defaultMessage`, or `defaultData`, use `extendError(name, { parent })` instead; those properties are read-only.
 
-## Upgrading from 3.0
+## Upgrading from 3.x
 
 - **`cause` accepts any value.** A non-`Error` cause no longer throws a `TypeError`. In TypeScript, `err.cause` is now `unknown`, as in native `Error`, so narrow it (`err.cause instanceof Error`) before use.
 - **Children inherit `defaultData`.** A child that sets none used to get `undefined`.
 - **Child classes inherit their parent's `data` type.** A child whose `data` has a different shape needs a type parameter: `extendError<MyData>('Child', { parent })`.
 - **The default import is the function in native ES modules.** `import extendError from 'error-extender'` used to give an object there. If you worked around that with `.default` or `.extendError`, remove the workaround.
 - **Only the package root can be imported.** Deep paths such as `error-extender/dist/index.js` no longer resolve.
-- **Mixing installed copies works** when both are newer than 3.0.0.
+- **Mixing installed copies works** when both are 4.0.0 or later.
 
 ## Upgrading from 2.x
 
