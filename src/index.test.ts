@@ -207,6 +207,20 @@ describe('extendError', () => {
     expect(err.stack!.split('\n')[1]).toContain('index.test.ts');
   });
 
+  it('lets a class-syntax subclass set its own name', () => {
+    const NError = extendError('NError');
+    class Assigned extends NError {
+      constructor(options?: ConstructorParameters<typeof NError>[0]) {
+        super(options);
+        this.name = 'Assigned';
+      }
+    }
+    const err = new Assigned({ message: 'm', cause: new Error('root') });
+    expect(err.name).toBe('Assigned');
+    expect(String(err)).toBe('Assigned: m');
+    expect(new NError().name).toBe('NError');
+  });
+
   it('inherits defaultData when the child sets none', () => {
     const NError = extendError('NError', { defaultData: { status: 500 } });
     const SError = extendError('SError', { parent: NError });

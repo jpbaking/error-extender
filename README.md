@@ -491,7 +491,19 @@ err.retryable; // true
 err.message;   // 'A service error has occurred.'
 ```
 
-To change `name`, `defaultMessage`, or `defaultData`, use `extendError(name, { parent })` instead; those properties are read-only.
+The subclass keeps its parent's `name`. To give it its own, extend a class that already has the right one:
+
+```typescript
+import { extendError } from 'error-extender';
+
+const ServiceError = extendError('ServiceError');
+
+class RetryableError extends extendError('RetryableError', { parent: ServiceError }) {
+  readonly retryable = true;
+}
+```
+
+Setting `this.name` in the constructor works too, but the stack trace may still start with the parent's name, because the stack is built before your constructor code runs. To change `defaultMessage` or `defaultData`, use `extendError`; those are read-only.
 
 ## Upgrading from 3.x
 

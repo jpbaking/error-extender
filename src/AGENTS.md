@@ -22,6 +22,7 @@ Library author: Joseph Baking (jpbaking). No external contributors at time of in
 - Parent constructors run: a non-`extendError` parent is called as `super(message, { cause })`; a parent carrying the `Symbol.for('error-extender.takesOptions')` marker receives the options object unchanged. The marker is inherited by `class X extends ...` subclasses and shared with other installed copies of the library, so never rename it
 - Only the root `extendError` class in a chain resolves options, reading defaults from `new.target` so the most-derived class's defaults win
 - `message`, `data`, `cause`, and the `Caused by:`-extended `stack` are redefined read-only after `super`
+- `name` on the prototype stays writable, so `this.name = '...'` in a subclass works as it does on native errors
 - Do not call `Error.captureStackTrace`; native subclassing already starts the stack at the caller
 - `defaultMessage` inherits from parent if the child does not set one
 - `defaultData` inherits from parent if the child does not set one, deep-merges when both are plain objects, and otherwise replaces the parent's
